@@ -45,3 +45,6 @@ next-env.d.ts
 
 # local dev test accounts (passwords; dev only)
 .test-accounts.json
+
+# always-on dev server output
+/logs

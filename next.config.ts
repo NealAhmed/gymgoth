@@ -15,6 +15,10 @@ const nextConfig: NextConfig = {
       },
     },
   },
+  // "/" just opens Today (a page that only redirects trips Cache Components' instant-navigation check)
+  async redirects() {
+    return [{ source: "/", destination: "/today", permanent: false }];
+  },
   async headers() {
     return [{
       source: "/sw.js",

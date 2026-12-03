@@ -26,8 +26,9 @@ export function WorkoutLogger({ date, returnTo, unit, recent, planner }: {
   const [describe, setDescribe] = useState("");
   const [parsing, startParse] = useTransition();
   const [saving, startSave] = useTransition();
+  const [filled, setFilled] = useState(false); // true right after "Fill in for me", until edited
 
-  const update = (i: number, patch: Partial<WorkoutInput>) => setList((l) => l.map((w, j) => (j === i ? { ...w, ...patch } : w)));
+  const update = (i: number, patch: Partial<WorkoutInput>) => { setFilled(false); setList((l) => l.map((w, j) => (j === i ? { ...w, ...patch } : w))); };
   const updateSet = (i: number, s: number, patch: Partial<WorkoutInput["sets"][number]>) =>
     update(i, { sets: list[i].sets.map((x, k) => (k === s ? { ...x, ...patch } : x)) });
 
@@ -37,7 +38,7 @@ export function WorkoutLogger({ date, returnTo, unit, recent, planner }: {
       if (!r.ok) { toast.error(r.error); return; }
       if (!r.data.workouts.length) { toast.error("I couldn't find any exercise in that."); return; }
       setList(r.data.workouts.map((w) => ({ ...w, intensity: w.intensity ?? 3 })));
-      toast.success("Filled in below — check and save.");
+      setFilled(true);
     });
   }
 
@@ -75,9 +76,31 @@ export function WorkoutLogger({ date, returnTo, unit, recent, planner }: {
           <Button variant="secondary" className="w-full" disabled={parsing || describe.trim().length < 4} onClick={parse}>
             {parsing ? <Loader2 className="animate-spin" /> : <Sparkles />} Fill in for me
           </Button>
+          {parsing && <p className="text-xs text-muted-foreground">{planner.coachName} is reading that… (can take a few seconds when Gemini is busy)</p>}
+          {filled && !parsing && (
+            <div className="space-y-2 rounded-lg border border-violet-500/30 bg-violet-500/10 p-3">
+              <p className="text-xs font-medium">Here&apos;s what I got — not saved yet:</p>
+              <ul className="space-y-1 text-sm">
+                {list.map((w, i) => (
+                  <li key={i}>
+                    <span className="font-medium">{w.name || w.type}</span>{" "}
+                    <span className="text-muted-foreground">
+                      {[w.duration_min && `${w.duration_min} min`, w.distance_km && `${round(fromKm(w.distance_km, unit), 2)} ${distanceUnit(unit)}`,
+                        w.sets.filter((s) => s.exercise).length && `${w.sets.filter((s) => s.exercise).length} sets`].filter(Boolean).join(" · ")}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+              <div className="flex gap-2">
+                <Button className="flex-1" disabled={saving} onClick={save}>{saving && <Loader2 className="animate-spin" />} Save it</Button>
+                <Button variant="outline" onClick={() => document.getElementById("workout-form")?.scrollIntoView({ behavior: "smooth" })}>Edit first</Button>
+              </div>
+            </div>
+          )}
         </CardContent>
       </Card>
 
+      <div id="workout-form" className="scroll-mt-4" />
       {recent.length > 0 && (
         <div className="space-y-1.5">
           <p className="flex items-center gap-1 text-xs text-muted-foreground"><History className="size-3" /> Repeat a recent session</p>

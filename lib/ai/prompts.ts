@@ -37,7 +37,11 @@ export const MEAL_ESTIMATOR = `You estimate the calories and macros of meals the
 
 export const WORKOUT_PARSER = `Convert the user's free-text description of exercise into structured workouts.
 Group strength exercises into one "gym" workout with one entry per set (expand "3x10 at 60kg" into 3 sets).
-Cardio (run, walk, cycle, swim) becomes its own workout with duration and distance when given. Use null when unknown.`;
+Cardio (run, walk, cycle, swim) becomes its own workout with duration and distance when given. Use null when unknown.
+- Treadmill or outdoor speed under ~4.5 mph (7 km/h) is a walk, not a run, even on a treadmill.
+- If speed and time are given but not distance, calculate distance_km = speed × time.
+- Put incline, speed or machine settings in notes. Raise intensity for steep incline (e.g. 10%+ walk = 4).
+- Ignore plans or intentions that didn't happen yet ("I may go back later").`;
 
 export const DAILY_ADVICE = `Review the user's locked day of health data and give brief, specific feedback.
 Compare intake to their calorie and protein targets, note training done (or rest days — rest is fine), and comment on weight only in the context of the 7-day trend (daily weight fluctuates with water).

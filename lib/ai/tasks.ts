@@ -16,8 +16,11 @@ const isBusy = (e: unknown) =>
   /503|overloaded|high demand|unavailable|429|resource_exhausted|quota|timeout|aborted/i.test(
     `${(e as Error)?.name ?? ""} ${(e as Error)?.message ?? e}`);
 
-/** Max time for the main model, and for each fallback, before moving down the chain. */
-const ATTEMPT_TIMEOUT_MS = Number(process.env.AI_TIMEOUT_MS ?? 25_000);
+/**
+ * Max time for the main model, and for each fallback, before moving down the chain.
+ * Quick tasks (parsing, meal estimates) normally answer in a few seconds, so give up on a busy model sooner.
+ */
+const ATTEMPT_TIMEOUT_MS = { fast: Number(process.env.AI_FAST_TIMEOUT_MS ?? 12_000), smart: Number(process.env.AI_TIMEOUT_MS ?? 25_000) };
 const FALLBACK_TIMEOUT_MS = Number(process.env.AI_FALLBACK_TIMEOUT_MS ?? 20_000);
 
 /**
@@ -51,7 +54,7 @@ async function structuredWithModel<T>(
   let lastError: unknown;
   for (const [i, modelId] of chain.entries()) {
     try {
-      return { output: await call(modelId, i === 0 ? ATTEMPT_TIMEOUT_MS : FALLBACK_TIMEOUT_MS), modelId };
+      return { output: await call(modelId, i === 0 ? ATTEMPT_TIMEOUT_MS[tier] : FALLBACK_TIMEOUT_MS), modelId };
     } catch (e) {
       lastError = e;
       if (!isBusy(e)) throw e;
