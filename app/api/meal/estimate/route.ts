@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { routeUser } from "@/lib/supabase/route";
 import { getAvatar, getOrCreateDay, getProfile } from "@/lib/data";
 import { personaFor } from "@/lib/ai/persona";
@@ -59,10 +60,13 @@ export async function POST(req: Request) {
   const { data: history } = await supabase.from("chat_messages").select("role, content")
     .eq("meal_id", mealId).order("created_at");
 
-  const persona = await personaFor(supabase, user.id, avatar, profile);
+  const [persona, recentMeals] = await Promise.all([
+    personaFor(supabase, user.id, avatar, profile),
+    recentMealsText(supabase, user.id, date, mealId),
+  ]);
   const localTime = new Date().toLocaleString("en-US", { timeZone: profile.timezone, weekday: "short", hour: "numeric", minute: "2-digit" });
   const run = (provider: Provider) => estimateMeal({
-    provider, persona, message, image, draft, localTime,
+    provider, persona, message, image, draft, localTime, recentMeals,
     history: (history ?? []) as { role: "user" | "assistant"; content: string }[],
   });
 
@@ -91,4 +95,31 @@ export async function POST(req: Request) {
       ? { provider: other, model: secondary.value.model, estimate: secondary.value.estimate, totals: totalsOf(secondary.value.estimate.items) }
       : null,
   });
+}
+
+const LOOKBACK_DAYS = 14;
+
+/**
+ * The user's confirmed meals from the last two weeks (up to the day being logged), with their items,
+ * so "same as yesterday's lunch" can be copied instead of guessed.
+ */
+async function recentMealsText(supabase: SupabaseClient, userId: string, date: string, excludeMealId: string | null): Promise<string> {
+  const from = new Date(`${date}T00:00:00Z`);
+  from.setUTCDate(from.getUTCDate() - LOOKBACK_DAYS);
+  const { data } = await supabase.from("meals")
+    .select("id, meal_type, description, total_kcal, created_at, days!inner(date), meal_items(name, quantity, unit, kcal, protein_g, carbs_g, fat_g)")
+    .eq("user_id", userId).eq("status", "confirmed")
+    .gte("days.date", from.toISOString().slice(0, 10)).lte("days.date", date)
+    .order("created_at", { ascending: false }).limit(40);
+  const meals = (data ?? []).filter((m) => m.id !== excludeMealId);
+  if (!meals.length) return "";
+  const target = Date.parse(`${date}T00:00:00Z`);
+  return meals.map((m) => {
+    const d = (Array.isArray(m.days) ? m.days[0] : m.days) as { date: string };
+    const ago = Math.round((target - Date.parse(`${d.date}T00:00:00Z`)) / 86_400_000);
+    const when = ago === 0 ? "same day" : ago === 1 ? "the day before" : `${ago} days before`;
+    const items = (m.meal_items ?? []).map((i) =>
+      `  - ${i.name}${i.quantity != null ? ` (${i.quantity}${i.unit ? ` ${i.unit}` : ""})` : ""}: ${i.kcal} kcal, P${i.protein_g} C${i.carbs_g} F${i.fat_g}`).join("\n");
+    return `${d.date} (${when}) ${m.meal_type}: ${m.description ?? ""} — ${m.total_kcal} kcal\n${items}`;
+  }).join("\n");
 }

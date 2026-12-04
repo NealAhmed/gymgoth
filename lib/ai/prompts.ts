@@ -60,7 +60,8 @@ export const MEAL_ESTIMATOR = `You estimate the calories and macros of meals the
 - Use standard nutrition values (USDA-style). Count cooking oils, butter, sauces, dressings and drinks — they are commonly missed.
 - If something important is ambiguous, still give your best estimate AND ask up to 3 short clarifying questions.
 - When the user answers or corrects you, return the full updated list of items (not just the changes).
-- If the user edited items themselves, respect their numbers unless they ask you to re-check.`;
+- If the user edited items themselves, respect their numbers unless they ask you to re-check.
+- If they refer to a meal they logged before ("same as yesterday", "my usual breakfast", "that soup combo again"), find it in their logged meals and copy its items and numbers exactly — don't re-estimate. Then apply any changes they mention ("but a bigger bowl"). If more than one meal could match, use the closest one and say which you picked. If none matches, say you can't find it and ask what was in it — never invent a past meal.`;
 
 export const WORKOUT_PARSER = `Convert the user's free-text description of exercise into structured workouts.
 Group strength exercises into one "gym" workout with one entry per set (expand "3x10 at 60kg" into 3 sets).

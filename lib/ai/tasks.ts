@@ -98,6 +98,8 @@ const structured = async <T,>(...a: Parameters<typeof structuredWithModel<T>>) =
 export async function estimateMeal(opts: {
   provider: Provider; persona: string; message: string;
   image?: ImageInput; history?: ChatTurn[]; draft?: MealEstimate | null; localTime?: string;
+  /** The user's recently logged meals, so "same as yesterday" can be copied. */
+  recentMeals?: string;
 }) {
   const messages: ModelMessage[] = (opts.history ?? []).map((t) => ({ role: t.role, content: t.content }));
   const parts: Exclude<UserContent, string> = [];
@@ -108,6 +110,8 @@ export async function estimateMeal(opts: {
   const system = [
     opts.persona, MEAL_ESTIMATOR,
     opts.localTime ? `User's local time: ${opts.localTime} (use it to guess mealType).` : "",
+    opts.recentMeals ? `The user's logged meals from the last two weeks (dates are relative to the day being logged):
+${opts.recentMeals}` : "The user has no other logged meals in the last two weeks.",
     opts.draft ? `Current draft (may include the user's own edits):\n${JSON.stringify(opts.draft.items)}` : "",
   ].filter(Boolean).join("\n\n");
 
