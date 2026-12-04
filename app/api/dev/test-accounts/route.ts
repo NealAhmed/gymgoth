@@ -1,10 +1,11 @@
+import { requestOrigin } from "@/lib/request-origin";
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createTestAccount, deleteTestAccount, devToolsEnabled } from "@/lib/dev/test-accounts";
 
 /** DEV ONLY: create a fresh test account (and sign in to start onboarding), or delete one. */
 export async function POST(req: Request) {
-  const origin = new URL(req.url).origin;
+  const origin = requestOrigin(req);
   if (!devToolsEnabled()) return new NextResponse(null, { status: 404 });
   const form = await req.formData();
 

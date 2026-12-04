@@ -1,3 +1,4 @@
+import { requestOrigin } from "@/lib/request-origin";
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { devToolsEnabled, listTestAccounts } from "@/lib/dev/test-accounts";
@@ -8,7 +9,7 @@ import { devToolsEnabled, listTestAccounts } from "@/lib/dev/test-accounts";
  * With `email` → one of the saved accounts in .test-accounts.json.
  */
 export async function POST(req: Request) {
-  const origin = new URL(req.url).origin;
+  const origin = requestOrigin(req);
   if (!devToolsEnabled()) return new NextResponse(null, { status: 404 });
 
   const email = String((await req.formData()).get("email") ?? "");
