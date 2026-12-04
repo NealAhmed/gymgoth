@@ -8,6 +8,23 @@ $env:Path = [System.Environment]::GetEnvironmentVariable("Path", "Machine") + ";
 New-Item -ItemType Directory -Force (Join-Path $root "logs") | Out-Null
 $log = Join-Path $root "logs/dev-server.log"
 
+# Watchdog: after Docker restarts, Docker Desktop sometimes stops forwarding port 54321 to the Supabase
+# gateway (kong) even though the container is healthy, so every sign-in fails. Restarting kong fixes it.
+Start-Job -Name "supabase-watchdog" -ArgumentList $log -ScriptBlock {
+  param($log)
+  $fails = 0
+  while ($true) {
+    Start-Sleep -Seconds 60
+    try { Invoke-WebRequest -UseBasicParsing -TimeoutSec 5 "http://127.0.0.1:54321/auth/v1/health" | Out-Null; $fails = 0; continue } catch { $fails++ }
+    $kong = docker ps --filter "name=supabase_kong" --filter "status=running" --format "{{.Names}}" 2>$null | Select-Object -First 1
+    if ($fails -ge 2 -and $kong) {
+      "[$(Get-Date -Format s)] watchdog: Supabase unreachable on :54321, restarting $kong" | Out-File -Append -Encoding utf8 $log
+      docker restart $kong | Out-Null
+      $fails = 0
+    }
+  }
+} | Out-Null
+
 while ($true) {
   # Don't start a second copy if something already serves port 3000
   if (Get-NetTCPConnection -LocalPort 3000 -State Listen -ErrorAction SilentlyContinue) {

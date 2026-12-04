@@ -1,24 +1,40 @@
 "use client";
 import { useEffect, useRef } from "react";
 import { AvatarFace } from "@/components/avatar-face";
+import { Markdown } from "@/components/markdown";
 import { cn } from "@/lib/utils";
 
 export type ChatMsg = { role: "coach" | "user"; text: string };
 
-/** Chat transcript with the coach's portrait on her bubbles. Scrolls to the newest message. */
-export function CoachChat({ messages, coachFace, coachName, typing, children }: {
-  messages: ChatMsg[]; coachFace: string | null; coachName: string; typing?: boolean; children?: React.ReactNode;
+/**
+ * Chat transcript with the coach's portrait on her bubbles. Scrolls to the newest message.
+ * `bottomInset` = px covered at the bottom of the screen (sticky input + nav), so the newest message lands above them.
+ */
+export function CoachChat({ messages, coachFace, coachName, typing, bottomInset = 0, children }: {
+  messages: ChatMsg[]; coachFace: string | null; coachName: string; typing?: boolean; bottomInset?: number; children?: React.ReactNode;
 }) {
   const end = useRef<HTMLDivElement>(null);
-  useEffect(() => { end.current?.scrollIntoView({ behavior: "smooth", block: "end" }); }, [messages.length, typing]);
+  const last = useRef<HTMLDivElement>(null);
+  const lastRole = messages.at(-1)?.role;
+  useEffect(() => {
+    const visible = window.innerHeight - bottomInset - 80; // minus the header area
+    const el = last.current;
+    // A long reply from the coach: show it from its first line instead of jumping to its end
+    if (!typing && el && lastRole === "coach" && el.offsetHeight > visible) {
+      el.style.scrollMarginTop = "16px";
+      el.scrollIntoView({ behavior: "smooth", block: "start" });
+    } else {
+      end.current?.scrollIntoView({ behavior: "smooth", block: "end" });
+    }
+  }, [messages.length, typing, bottomInset, lastRole]);
   return (
     <div className="space-y-3">
       {messages.map((m, i) => (
-        <div key={i} className={cn("flex gap-2", m.role === "user" && "justify-end")}>
+        <div key={i} ref={i === messages.length - 1 ? last : undefined} className={cn("flex gap-2", m.role === "user" && "justify-end")}>
           {m.role === "coach" && <AvatarFace src={coachFace} name={coachName} size={36} className="ring-1 ring-violet-500/40" />}
-          <div className={cn("max-w-[80%] rounded-2xl px-3 py-2 text-sm whitespace-pre-wrap",
-            m.role === "user" ? "bg-violet-600 text-white" : "border bg-card")}>
-            {m.text}
+          <div className={cn("max-w-[80%] rounded-2xl px-3 py-2 text-sm",
+            m.role === "user" ? "bg-violet-600 text-white whitespace-pre-wrap" : "border bg-card")}>
+            {m.role === "coach" ? <Markdown>{m.text}</Markdown> : m.text}
           </div>
         </div>
       ))}
@@ -31,7 +47,7 @@ export function CoachChat({ messages, coachFace, coachName, typing, children }: 
         </div>
       )}
       {children}
-      <div ref={end} />
+      <div ref={end} style={{ scrollMarginBottom: bottomInset + 12 }} />
     </div>
   );
 }

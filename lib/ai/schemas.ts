@@ -53,6 +53,14 @@ export const weeklyReportSchema = z.object({
 });
 export type WeeklyReport = z.infer<typeof weeklyReportSchema>;
 
+export const memoryCompactionSchema = z.object({
+  summary: z.string().describe("Updated running summary of ALL conversations so far (old summary + these messages), max ~150 words, third person, most recent context last"),
+  add: z.array(z.string()).describe("New permanent facts worth remembering forever, each one short sentence. Empty if nothing qualifies."),
+  update: z.array(z.object({ id: z.string(), fact: z.string() })).describe("Existing memories (by id) that these messages corrected or refined"),
+  remove: z.array(z.string()).describe("Ids of existing memories that are now wrong or obsolete"),
+});
+export type MemoryCompaction = z.infer<typeof memoryCompactionSchema>;
+
 export const workoutPlanSchema = z.object({
   title: z.string().describe("Short session name, e.g. 'Push day: chest & shoulders'"),
   focus: z.string().describe("One line on what this session targets and why it fits this week"),

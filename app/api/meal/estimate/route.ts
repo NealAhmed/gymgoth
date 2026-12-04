@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { routeUser } from "@/lib/supabase/route";
 import { getAvatar, getOrCreateDay, getProfile } from "@/lib/data";
-import { coachPersona } from "@/lib/ai/prompts";
+import { personaFor } from "@/lib/ai/persona";
 import { estimateMeal, totalsOf, type ImageInput } from "@/lib/ai/tasks";
 import { providerConfigured } from "@/lib/ai/models";
 import { mealEstimateSchema, type MealEstimate } from "@/lib/ai/schemas";
@@ -59,7 +59,7 @@ export async function POST(req: Request) {
   const { data: history } = await supabase.from("chat_messages").select("role, content")
     .eq("meal_id", mealId).order("created_at");
 
-  const persona = coachPersona(avatar, profile);
+  const persona = await personaFor(supabase, user.id, avatar, profile);
   const localTime = new Date().toLocaleString("en-US", { timeZone: profile.timezone, weekday: "short", hour: "numeric", minute: "2-digit" });
   const run = (provider: Provider) => estimateMeal({
     provider, persona, message, image, draft, localTime,
@@ -77,9 +77,11 @@ export async function POST(req: Request) {
   const { estimate, model } = primary.value as { estimate: MealEstimate; model: string };
 
   // 4. remember the exchange
+  // Explicit timestamps: rows from one insert share now(), which would make their order random
+  const at = Date.now();
   await supabase.from("chat_messages").insert([
-    { user_id: user.id, meal_id: mealId, context: "meal", role: "user", content: message || "(photo)", attachments: photoPath ? [photoPath] : [] },
-    { user_id: user.id, meal_id: mealId, context: "meal", role: "assistant", content: `${estimate.reply}\n\nItems: ${JSON.stringify(estimate.items)}` },
+    { user_id: user.id, meal_id: mealId, context: "meal", role: "user", content: message || "(photo)", attachments: photoPath ? [photoPath] : [], created_at: new Date(at - 1).toISOString() },
+    { user_id: user.id, meal_id: mealId, context: "meal", role: "assistant", content: `${estimate.reply}\n\nItems: ${JSON.stringify(estimate.items)}`, created_at: new Date(at).toISOString() },
   ]);
 
   return NextResponse.json({

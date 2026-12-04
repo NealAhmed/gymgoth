@@ -4,6 +4,7 @@ import { AvatarFace } from "@/components/avatar-face";
 import { DeleteButton } from "@/components/delete-button";
 import { LockDayButton, RerunAdviceButton, UnlockDayButton } from "@/components/lock-day-button";
 import { Markdown } from "@/components/markdown";
+import { QuickChat } from "@/components/quick-chat";
 import { StatBar } from "@/components/stat-bar";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -76,6 +77,8 @@ export async function DayView({ date }: { date: string }) {
           </div>
         </CardContent>
       </Card>
+
+      <QuickChat coachName={avatar?.name ?? "Coach"} />
 
       {report && (
         <Link href={`/reports/${report.week_start}`} className="block rounded-xl bg-violet-600 p-4 text-white shadow">

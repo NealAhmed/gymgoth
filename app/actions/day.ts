@@ -1,7 +1,7 @@
 "use server";
 import { revalidatePath } from "next/cache";
 import { requireUser } from "@/lib/supabase/server";
-import { coachPersona } from "@/lib/ai/prompts";
+import { personaFor } from "@/lib/ai/persona";
 import { dailyAdvice } from "@/lib/ai/tasks";
 import { addDays, dateInTz, mondayOf } from "@/lib/dates";
 import { dayTotals, getAvatar, getDayDetail, getOrCreateDay, getProfile, snapshots } from "@/lib/data";
@@ -61,7 +61,7 @@ export async function lockDay(date: string): Promise<{ ok: true } | { ok: false;
     const { error: lockErr } = await supabase.from("days").update({ locked_at: lockedAt, summary: { totals } }).eq("id", day.id);
     if (lockErr) throw lockErr;
     try {
-      const advice = await dailyAdvice(profile.ai_provider, coachPersona(avatar, profile), context);
+      const advice = await dailyAdvice(profile.ai_provider, await personaFor(supabase, user.id, avatar, profile), context);
       await supabase.from("days").update({
         advice: `**${advice.headline}**\n\n${advice.advice}\n\n**Tomorrow:** ${advice.tomorrowFocus}`,
         mood: advice.mood,

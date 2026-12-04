@@ -15,6 +15,8 @@ const nextConfig: NextConfig = {
   // Dev only: let your phone (same Wi-Fi or Tailscale) load the dev server's assets
   allowedDevOrigins: isDev ? devOrigins : [],
   partialPrefetching: true,
+  // Coach character sheets (coaches/*.md) are read from disk at runtime; ship them with the server bundle
+  outputFileTracingIncludes: { "/**": ["./coaches/**/*.md"] },
   experimental: {
     // Keeps Server Actions (e.g. logging a set at a gym with bad signal) pending and retries them when back online.
     useOffline: true,

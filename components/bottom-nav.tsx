@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { CalendarDays, Dumbbell, Home, Scale, Utensils } from "lucide-react";
+import { CalendarDays, Dumbbell, Home, MessageCircle, Scale, Utensils } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const items = [
@@ -9,6 +9,7 @@ const items = [
   { href: "/log/meal", label: "Meal", icon: Utensils },
   { href: "/log/workout", label: "Workout", icon: Dumbbell },
   { href: "/log/weight", label: "Weight", icon: Scale },
+  { href: "/coach", label: "Chat", icon: MessageCircle },
   { href: "/history", label: "History", icon: CalendarDays },
 ];
 
@@ -25,7 +26,7 @@ export function BottomNavView({ path }: { path: string }) {
           const active = path.startsWith(href) || (href === "/today" && path.startsWith("/day"));
           return (
             <li key={href}>
-              <Link href={href} className={cn("flex flex-col items-center gap-0.5 px-3 py-2 text-xs",
+              <Link href={href} className={cn("flex flex-col items-center gap-0.5 px-2 py-2 text-xs",
                 active ? "text-violet-400 font-medium" : "text-muted-foreground")}>
                 <Icon className="size-5" />
                 {label}

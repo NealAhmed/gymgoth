@@ -3,10 +3,10 @@ import { generateText, Output, type ModelMessage, type UserContent } from "ai";
 import type { z } from "zod";
 import { modelById, modelChain, type Tier } from "./models";
 import {
-  dailyAdviceSchema, mealEstimateSchema, weeklyReportSchema, workoutParseSchema, workoutPlanSchema,
+  dailyAdviceSchema, mealEstimateSchema, memoryCompactionSchema, weeklyReportSchema, workoutParseSchema, workoutPlanSchema,
   type MealEstimate,
 } from "./schemas";
-import { DAILY_ADVICE, MEAL_ESTIMATOR, WEEKLY_REPORT, WORKOUT_PARSER, WORKOUT_PLANNER } from "./prompts";
+import { DAILY_ADVICE, MEAL_ESTIMATOR, MEMORY_KEEPER, WEEKLY_REPORT, WORKOUT_PARSER, WORKOUT_PLANNER } from "./prompts";
 import type { Provider } from "@/lib/types";
 
 export interface ChatTurn { role: "user" | "assistant"; content: string }
@@ -36,20 +36,9 @@ const providerOptions = {
  * walks down the fallback chain (e.g. gemini-3.5-flash-lite, then gemini-3.1-flash-lite).
  * Returns the output plus the model that actually answered.
  */
-async function structuredWithModel<T>(
-  provider: Provider, tier: Exclude<Tier, "fallback">, schema: z.ZodType<T>,
-  args: { system: string; prompt?: string; messages?: ModelMessage[] },
+async function withFallback<T>(
+  provider: Provider, tier: Exclude<Tier, "fallback">, call: (modelId: string, timeoutMs: number) => Promise<T>,
 ): Promise<{ output: T; modelId: string }> {
-  const call = async (modelId: string, timeoutMs: number) => {
-    const common = {
-      model: modelById(provider, modelId), maxRetries: 0, output: Output.object({ schema }), system: args.system,
-      providerOptions, abortSignal: AbortSignal.timeout(timeoutMs),
-    };
-    const res = args.messages
-      ? await generateText({ ...common, messages: args.messages })
-      : await generateText({ ...common, prompt: args.prompt ?? "" });
-    return res.output as T;
-  };
   const chain = modelChain(provider, tier);
   let lastError: unknown;
   for (const [i, modelId] of chain.entries()) {
@@ -62,6 +51,42 @@ async function structuredWithModel<T>(
     }
   }
   throw lastError;
+}
+
+async function structuredWithModel<T>(
+  provider: Provider, tier: Exclude<Tier, "fallback">, schema: z.ZodType<T>,
+  args: { system: string; prompt?: string; messages?: ModelMessage[] },
+): Promise<{ output: T; modelId: string }> {
+  return withFallback(provider, tier, async (modelId, timeoutMs) => {
+    const common = {
+      model: modelById(provider, modelId), maxRetries: 0, output: Output.object({ schema }), system: args.system,
+      providerOptions, abortSignal: AbortSignal.timeout(timeoutMs),
+    };
+    const res = args.messages
+      ? await generateText({ ...common, messages: args.messages })
+      : await generateText({ ...common, prompt: args.prompt ?? "" });
+    return res.output as T;
+  });
+}
+
+/** Folds a batch of chat messages into the coach's permanent memory + running summary. */
+export function compactMemory(provider: Provider, context: unknown) {
+  return structured(provider, "smart", memoryCompactionSchema, {
+    system: MEMORY_KEEPER,
+    prompt: `Here is the memory state and the new messages as JSON:\n${JSON.stringify(context, null, 2)}`,
+  });
+}
+
+/** Free-form chat with the coach: plain text reply, same fallback chain as everything else. */
+export async function coachReply(provider: Provider, system: string, history: ChatTurn[]) {
+  const { output, modelId } = await withFallback(provider, "fast", async (id, timeoutMs) => {
+    const res = await generateText({
+      model: modelById(provider, id), maxRetries: 0, system, providerOptions, abortSignal: AbortSignal.timeout(timeoutMs),
+      messages: history.map((t) => ({ role: t.role, content: t.content })),
+    });
+    return res.text.trim();
+  });
+  return { reply: output, model: modelId };
 }
 
 const structured = async <T,>(...a: Parameters<typeof structuredWithModel<T>>) => (await structuredWithModel<T>(...a)).output;

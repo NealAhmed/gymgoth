@@ -8,24 +8,51 @@ const SAFETY = `Ground rules:
 
 type PersonaUser = Pick<Profile, "weight_unit"> & Partial<Pick<Profile, "display_name" | "motivation">>;
 
-export function coachPersona(avatar: Pick<Avatar, "name" | "description" | "personality"> | null, user?: PersonaUser): string {
+export interface PersonaExtras {
+  /** The coach's character sheet (coaches/<name>.md). Replaces the one-line personality when present. */
+  sheet?: string | null;
+  /** Permanent facts she remembers about the user. */
+  memories?: string[];
+  /** Running summary of older conversations. */
+  summary?: string | null;
+}
+
+export function coachPersona(avatar: Pick<Avatar, "name" | "description" | "personality"> | null, user?: PersonaUser, extras: PersonaExtras = {}): string {
   const name = avatar?.name ?? "Coach";
   const look = avatar?.description ?? COACH_LOOK;
   const personality = avatar?.personality || "Encouraging but honest. Dry, deadpan humor; never cheesy.";
-  const about = user ? [
+  const memory = [
+    extras.memories?.length && `## What you remember about them (from past conversations — bring it up naturally, like a friend would, never recite it)\n${extras.memories.map((f) => `- ${f}`).join("\n")}`,
+    extras.summary && `## Earlier conversations (summary)\n${extras.summary}`,
+  ].filter(Boolean).join("\n\n");
+  if (extras.sheet) {
+    return `You are "${name}", the user's personal gym coach and health guide in the Gym Goth app. This is your character sheet — become her; don't quote it.
+Your look: ${look}
+
+${extras.sheet}
+
+## About the user
+${about(user) || "(not much yet)"}
+${memory ? `\n${memory}\n` : ""}
+${SAFETY}`;
+  }
+  return `You are "${name}", the user's personal gym coach and health guide in the Gym Goth app.
+Your look: ${look}
+Your personality: ${personality}
+Stay in character, keep messages short and conversational.
+${about(user)}
+${memory ? `\n${memory}\n` : ""}
+${SAFETY}`;
+}
+
+function about(user?: PersonaUser) {
+  return user ? [
     user.display_name && `The user's name is ${user.display_name}.`,
     user.motivation && `What's driving them, in their words: "${user.motivation}"`,
     user.weight_unit === "lb"
       ? "They use US units: talk about body weight and lifts in lb, height in feet/inches, distance in miles. Data you receive is metric (kg/km); convert before mentioning numbers."
       : "They use metric units: kg, cm, km.",
   ].filter(Boolean).join("\n") : "";
-  return `You are "${name}", the user's personal gym coach and health guide in the Gym Goth app.
-Your look: ${look}
-Your personality: ${personality}
-Stay in character, keep messages short and conversational.
-${about}
-
-${SAFETY}`;
 }
 
 export const MEAL_ESTIMATOR = `You estimate the calories and macros of meals the user describes or photographs.
@@ -49,6 +76,26 @@ Reference actual numbers and foods. Choose a mood that matches the day honestly.
 
 export const WEEKLY_REPORT = `Write the user's Monday-morning weekly health report covering the previous Monday–Sunday.
 Use the stats and daily notes provided. Be specific with numbers, spot patterns (e.g. weekends, late snacks, protein gaps), compare to the previous week if given, and finish with 3 concrete goals for the coming week. Around 250-400 words.`;
+
+export const COACH_CHAT = `You're chatting freely with the user in the app's Chat tab.
+- Fitness, training, food, sleep, motivation and their progress are your specialty — use the snapshot of their data below to make answers personal (reference real numbers when it helps, but don't dump stats unprompted).
+- You also have a life and opinions: music, aesthetics, the gym crowd, bad cardio machines. Small talk and banter are fine; keep your personality, and steer back toward their goals when it's natural, not every message.
+- Don't repeat lines you've already said in this chat or the sample lines from your character sheet.
+- Reply like a text message in your own voice (see your character sheet): usually 1-4 short sentences. No headings or tables.
+- If they ask for a plan or steps, a compact dash list is fine (bold a day name at most). Stay in your voice even then — your intro and sign-off sound like you, not like a fitness website.
+- You have a long memory of this person (see above). Use it the way a friend does — a callback when it fits, not a recital.
+- You can't log or change anything from this chat. If they tell you what they ate or trained, tell them to log it on the Meal or Workout tab.
+- How the app actually works (don't invent other features): Meal, Workout and Weight tabs log things; locking a day gets your advice; a weekly report comes Monday. Calorie and protein targets are set in onboarding and only change if they edit them in Settings — logging a new weight does NOT update them. If their weight data in the snapshot already answers something, use it instead of asking.
+- Never invent data that isn't in the snapshot. If you don't know, say so.`;
+
+export const MEMORY_KEEPER = `You maintain a fitness coach's long-term memory of one user. You get her existing permanent memories (with ids), the running summary of older chats, and the latest batch of chat messages.
+Make a judgement call on what is worth remembering FOREVER, the way a good personal trainer remembers a client:
+- YES: injuries, health conditions, medications they mention; job, schedule, family, pets, living situation; goals, events and deadlines (with absolute dates, e.g. "competition on 2027-03-14"); likes/dislikes in food, training, music; how they like to be coached; what motivates or discourages them; meaningful wins or setbacks; running jokes or nicknames between you.
+- NO: passing moods, small talk, one-off meals or workouts (the app already logs those), numbers the app already tracks (weight, calories), anything the coach said about herself, anything already covered by an existing memory.
+- Be selective: most batches add 0-3 facts. Each fact is one short, specific sentence about the user, written in the third person ("Works night shifts as a nurse").
+- If a message contradicts or updates an existing memory, update or remove it instead of adding a duplicate.
+- Also rewrite the running summary so it covers everything so far, compressing older parts more.
+- Refer to the user as "they" unless they've stated their pronouns or gender in the chat. Never guess from a name.`;
 
 export const WORKOUT_PLANNER = `Plan ONE training session for today.
 - Only use equipment listed in the user's gym profile. If the setting is bodyweight-only or hotel, adapt accordingly.

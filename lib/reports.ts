@@ -1,6 +1,6 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { coachPersona } from "@/lib/ai/prompts";
+import { personaFor } from "@/lib/ai/persona";
 import { weeklyReport } from "@/lib/ai/tasks";
 import { addDays } from "@/lib/dates";
 import { getAvatar, getProfile, snapshots } from "@/lib/data";
@@ -30,7 +30,7 @@ export async function buildWeeklyReport(supabase: SupabaseClient, userId: string
     dailyCoachNotes: (advice ?? []).map((a) => ({ date: a.date, mood: a.mood, advice: a.advice })),
   };
 
-  const report = await weeklyReport(profile.ai_provider, coachPersona(avatar, profile), context);
+  const report = await weeklyReport(profile.ai_provider, await personaFor(supabase, userId, avatar, profile), context);
   const { data, error } = await supabase.from("weekly_reports").upsert({
     user_id: userId, week_start: weekStart,
     content: `# ${report.title}\n\n${report.content}`, stats, mood: report.mood, seen_at: null,

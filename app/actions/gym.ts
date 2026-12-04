@@ -4,7 +4,7 @@ import { z } from "zod";
 import { requireUser } from "@/lib/supabase/server";
 import { addDays } from "@/lib/dates";
 import { getAvatar, getGymProfile, getProfile, latestWeightKg } from "@/lib/data";
-import { coachPersona } from "@/lib/ai/prompts";
+import { personaFor } from "@/lib/ai/persona";
 import { planWorkout } from "@/lib/ai/tasks";
 import { friendlyAiError } from "@/lib/ai/errors";
 import type { WorkoutPlan } from "@/lib/ai/schemas";
@@ -62,7 +62,7 @@ export async function planWorkoutFor(date: string, request: string): Promise<Pla
         })),
       })),
     };
-    const { plan, model } = await planWorkout(profile.ai_provider, coachPersona(avatar, profile), context);
+    const { plan, model } = await planWorkout(profile.ai_provider, await personaFor(supabase, user.id, avatar, profile), context);
     await supabase.from("workout_plans").upsert(
       { user_id: user.id, date, request: request.trim() || null, plan, model }, { onConflict: "user_id,date" });
     return { ok: true, plan, model };
