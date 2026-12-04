@@ -75,7 +75,7 @@ supabase/migrations/  schema, Row-Level Security, locked-day triggers, storage b
 
 **Key ideas**
 - **Row-Level Security everywhere:** every table has `user_id` and an owner-only policy, so the app is multi-user safe out of the box (ready for commercial use).
-- **Locked days are enforced in the database:** triggers reject edits to a locked day's meals, workouts and weight.
+- **Locked days are enforced in the database:** triggers reject edits to a locked day's meals, workouts and weight. "Unlock & edit" clears the lock; locking again (or "Re-run advice") regenerates the coach's take.
 - **Meals are drafts until you confirm.** The AI proposes items; you edit or chat to correct; only confirmed meals count toward totals. Totals are computed in code, never trusted from the model.
 - **Offline-tolerant:** `experimental.useOffline` keeps saves pending and retries them when signal returns.
 - **Avatar images are copied into your Supabase storage**, so Scenario URL expiry doesn't matter.

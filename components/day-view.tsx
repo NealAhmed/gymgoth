@@ -2,7 +2,7 @@ import Link from "next/link";
 import { ChevronLeft, ChevronRight, Dumbbell, Lock, Plus, Scale, Utensils } from "lucide-react";
 import { AvatarFace } from "@/components/avatar-face";
 import { DeleteButton } from "@/components/delete-button";
-import { LockDayButton } from "@/components/lock-day-button";
+import { LockDayButton, RerunAdviceButton, UnlockDayButton } from "@/components/lock-day-button";
 import { Markdown } from "@/components/markdown";
 import { StatBar } from "@/components/stat-bar";
 import { buttonVariants } from "@/components/ui/button";
@@ -69,7 +69,7 @@ export async function DayView({ date }: { date: string }) {
           <div className="min-w-0 space-y-1">
             <p className="font-semibold">{avatar?.name ?? "Coach"}</p>
             <p className="text-sm text-muted-foreground">
-              {locked ? "Here's how this day went 👇"
+              {locked ? "Here's how this day went 👇 Need to fix something? Unlock it below."
                 : isToday ? `${greeting} Log your meals, training and weight, then lock the day for my take.`
                 : "This day isn't locked yet — finish logging and lock it for feedback."}
             </p>
@@ -133,17 +133,29 @@ export async function DayView({ date }: { date: string }) {
       {locked ? (
         <Card className="border-violet-500/30 bg-violet-500/10">
           <CardHeader><CardTitle>{avatar?.name ?? "Coach"}&apos;s take</CardTitle></CardHeader>
-          <CardContent>{detail.day?.advice ? <Markdown>{detail.day.advice}</Markdown> : <Empty>No advice saved.</Empty>}</CardContent>
+          <CardContent className="space-y-3">
+            {detail.day?.advice ? <Markdown>{detail.day.advice}</Markdown> : <Empty>No advice saved.</Empty>}
+            <div className="flex gap-2">
+              <UnlockDayButton date={date} className="flex-1" />
+              <RerunAdviceButton date={date} />
+            </div>
+          </CardContent>
         </Card>
       ) : date <= today && (
         <Card>
           <CardContent className="space-y-3">
+            {detail.day?.advice && (
+              <details className="rounded-lg border bg-muted/40 p-2.5 text-sm">
+                <summary className="cursor-pointer text-xs text-muted-foreground">Previous take (before you unlocked) — lock again for a fresh one</summary>
+                <div className="pt-2"><Markdown>{detail.day.advice}</Markdown></div>
+              </details>
+            )}
             <ul className="space-y-1 text-sm">
               <Check ok={detail.meals.length > 0}>Meals logged</Check>
               <Check ok={detail.workouts.length > 0} optional>Exercise logged (or rest day)</Check>
               <Check ok={!!detail.weight}>Weight logged</Check>
             </ul>
-            <LockDayButton date={date} />
+            <LockDayButton date={date} label={detail.day?.advice ? "Re-lock & get new advice" : undefined} />
           </CardContent>
         </Card>
       )}

@@ -9,6 +9,20 @@ import { movingAverage } from "@/lib/nutrition";
 import { buildWeeklyReport } from "@/lib/reports";
 import { friendlyAiError } from "@/lib/ai/errors";
 
+/** Unlocks a day so its meals, workouts and weight can be edited again. The old advice stays until it's re-locked. */
+export async function unlockDay(date: string): Promise<{ ok: true } | { ok: false; error: string }> {
+  try {
+    const { supabase, user } = await requireUser();
+    const { error } = await supabase.from("days").update({ locked_at: null }).eq("user_id", user.id).eq("date", date);
+    if (error) throw error;
+    revalidatePath("/", "layout");
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, error: friendlyAiError(e) };
+  }
+}
+
+/** Locks the day and gets the coach's advice. On an already-locked day it just re-runs the advice. */
 export async function lockDay(date: string): Promise<{ ok: true } | { ok: false; error: string }> {
   try {
     const { supabase, user } = await requireUser();
@@ -16,7 +30,7 @@ export async function lockDay(date: string): Promise<{ ok: true } | { ok: false;
     if (date > dateInTz(profile.timezone)) return { ok: false, error: "You can't lock a future day." };
 
     const day = await getOrCreateDay(supabase, user.id, date);
-    if (day.locked_at) return { ok: false, error: "This day is already locked." };
+    const wasLocked = !!day.locked_at;
 
     const [detail, avatar, week] = await Promise.all([
       getDayDetail(supabase, user.id, date),
@@ -43,7 +57,7 @@ export async function lockDay(date: string): Promise<{ ok: true } | { ok: false;
     };
 
     // Lock first so nothing can change underneath the advice; unlock again if the AI call fails.
-    const lockedAt = new Date().toISOString();
+    const lockedAt = day.locked_at ?? new Date().toISOString();
     const { error: lockErr } = await supabase.from("days").update({ locked_at: lockedAt, summary: { totals } }).eq("id", day.id);
     if (lockErr) throw lockErr;
     try {
@@ -53,7 +67,7 @@ export async function lockDay(date: string): Promise<{ ok: true } | { ok: false;
         mood: advice.mood,
       }).eq("id", day.id);
     } catch (e) {
-      await supabase.from("days").update({ locked_at: null }).eq("id", day.id);
+      if (!wasLocked) await supabase.from("days").update({ locked_at: null }).eq("id", day.id);
       throw e;
     }
     revalidatePath("/", "layout");

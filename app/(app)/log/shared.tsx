@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { buttonVariants } from "@/components/ui/button";
+import { UnlockDayButton } from "@/components/lock-day-button";
 import { prettyDate } from "@/lib/dates";
 import { getSession } from "@/lib/session";
 
@@ -21,8 +22,11 @@ export function LockedNotice({ date }: { date: string }) {
   return (
     <div className="space-y-3 py-10 text-center">
       <p className="text-lg font-semibold">🔒 {prettyDate(date)} is locked</p>
-      <p className="text-sm text-muted-foreground">Locked days can&apos;t be edited.</p>
-      <Link href="/today" className={buttonVariants()}>Back to today</Link>
+      <p className="text-sm text-muted-foreground">Unlock it to make changes, then lock it again for fresh advice.</p>
+      <div className="flex justify-center gap-2">
+        <UnlockDayButton date={date} />
+        <Link href="/today" className={buttonVariants({ variant: "ghost" })}>Back to today</Link>
+      </div>
     </div>
   );
 }
