@@ -2,14 +2,14 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { Copy, History, Loader2, Plus, Sparkles, Trash2, X } from "lucide-react";
+import { Copy, History, Loader2, MessageCircle, Plus, Sparkles, Trash2, X } from "lucide-react";
 import { lastWorkoutLike, parseWorkoutText, saveWorkouts, type WorkoutInput } from "@/app/actions/log";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { WorkoutPlanner } from "@/components/workout-planner";
+import { CoachNudge, WorkoutPlanner } from "@/components/workout-planner";
 import { distanceUnit, fromKm, round, toKm } from "@/lib/units";
 
 const TYPES = ["gym", "run", "walk", "cycle", "swim", "sport", "yoga", "other"] as const;
@@ -19,14 +19,18 @@ const numOrNull = (v: string) => (v === "" ? null : Number(v));
 
 export function WorkoutLogger({ date, returnTo, unit, recent, planner }: {
   date: string; returnTo: string; unit: "kg" | "lb"; recent: string[];
-  planner: Omit<React.ComponentProps<typeof WorkoutPlanner>, "onUse" | "date" | "unit">;
+  planner: Omit<React.ComponentProps<typeof WorkoutPlanner>, "onUse" | "onManual" | "date" | "unit"> & { nudge: string };
 }) {
+  const { nudge, ...plannerProps } = planner;
   const router = useRouter();
   const [list, setList] = useState<WorkoutInput[]>([blank(unit)]);
   const [describe, setDescribe] = useState("");
   const [parsing, startParse] = useTransition();
   const [saving, startSave] = useTransition();
   const [filled, setFilled] = useState(false); // true right after "Fill in for me", until edited
+  // "coach": ask her for a routine; "manual": describe it / fill in the form yourself
+  const [mode, setMode] = useState<"coach" | "manual">("coach");
+  const [fromPlan, setFromPlan] = useState(false); // the form shows under her plan once you use it
 
   const update = (i: number, patch: Partial<WorkoutInput>) => { setFilled(false); setList((l) => l.map((w, j) => (j === i ? { ...w, ...patch } : w))); };
   const updateSet = (i: number, s: number, patch: Partial<WorkoutInput["sets"][number]>) =>
@@ -67,9 +71,20 @@ export function WorkoutLogger({ date, returnTo, unit, recent, planner }: {
 
   return (
     <div className="space-y-4">
-      <WorkoutPlanner {...planner} date={date} unit={unit} onUse={(w) => setList([w])} />
+      <CoachNudge coachName={planner.coachName} coachFace={planner.coachFace} text={nudge} />
 
-      <Card>
+      {mode === "coach" ? (
+        <WorkoutPlanner {...plannerProps} date={date} unit={unit}
+          onUse={(w) => { setList([w]); setFromPlan(true); }}
+          onManual={() => { setMode("manual"); setFromPlan(false); setList([blank(unit)]); }} />
+      ) : (
+        <button type="button" onClick={() => setMode("coach")} className="flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground">
+          <MessageCircle className="size-3.5" /> Ask {planner.coachName} for a routine instead
+        </button>
+      )}
+
+      {(mode === "manual" || fromPlan) && <>
+      {mode === "manual" && <Card>
         <CardContent className="space-y-2">
           <Label className="flex items-center gap-1.5"><Sparkles className="size-4 text-violet-400" /> Just describe it</Label>
           <Textarea rows={2} value={describe} onChange={(e) => setDescribe(e.target.value)} placeholder={unit === "lb" ? "e.g. bench 3x8 at 185, incline DB 3x10 at 60, then 20 min incline walk" : "e.g. bench 3x8 at 80kg, incline DB 3x10 at 30, then 20 min incline walk"} />
@@ -98,7 +113,7 @@ export function WorkoutLogger({ date, returnTo, unit, recent, planner }: {
             </div>
           )}
         </CardContent>
-      </Card>
+      </Card>}
 
       <div id="workout-form" className="scroll-mt-4" />
       {recent.length > 0 && (
@@ -154,6 +169,7 @@ export function WorkoutLogger({ date, returnTo, unit, recent, planner }: {
 
       <Button variant="outline" className="w-full" onClick={() => setList([...list, blank(unit)])}><Plus /> Add another activity</Button>
       <Button className="w-full h-10" disabled={saving} onClick={save}>{saving && <Loader2 className="animate-spin" />} Save workout</Button>
+      </>}
     </div>
   );
 }

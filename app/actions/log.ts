@@ -1,4 +1,5 @@
 "use server";
+import { fixSpeedAsDistance } from "@/lib/workout-text";
 import { revalidatePath } from "next/cache";
 import { requireUser } from "@/lib/supabase/server";
 import { getOrCreateDay, getProfile, latestWeightKg } from "@/lib/data";
@@ -71,7 +72,7 @@ export async function parseWorkoutText(text: string) {
   const { supabase, user } = await requireUser();
   const profile = await getProfile(supabase, user.id);
   try {
-    return { ok: true as const, data: await parseWorkouts(profile.ai_provider, text, profile.weight_unit) };
+    return { ok: true as const, data: fixSpeedAsDistance(text, await parseWorkouts(profile.ai_provider, text, profile.weight_unit)) };
   } catch (e) { return fail(e) as { ok: false; error: string }; }
 }
 

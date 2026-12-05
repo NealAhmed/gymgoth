@@ -1,5 +1,5 @@
 import "server-only";
-import { generateText, Output, type ModelMessage, type UserContent } from "ai";
+import { generateText, Output, stepCountIs, type ModelMessage, type ToolSet, type UserContent } from "ai";
 import type { z } from "zod";
 import { modelById, modelChain, type Tier } from "./models";
 import {
@@ -78,13 +78,21 @@ export function compactMemory(provider: Provider, context: unknown) {
 }
 
 /** Free-form chat with the coach: plain text reply, same fallback chain as everything else. */
-export async function coachReply(provider: Provider, system: string, history: ChatTurn[]) {
+/** Chat reply. With `tools`, she can look things up first (up to a few lookups) before answering. */
+export async function coachReply(provider: Provider, system: string, history: ChatTurn[], tools?: ToolSet) {
   const { output, modelId } = await withFallback(provider, "fast", async (id, timeoutMs) => {
     const res = await generateText({
-      model: modelById(provider, id), maxRetries: 0, system, providerOptions, abortSignal: AbortSignal.timeout(timeoutMs),
+      model: modelById(provider, id), maxRetries: 0, system, providerOptions,
+      // Lookups add round trips, so allow more time when tools are on
+      abortSignal: AbortSignal.timeout(tools ? timeoutMs * 2 : timeoutMs),
       messages: history.map((t) => ({ role: t.role, content: t.content })),
+      ...(tools && { tools, stopWhen: stepCountIs(5) }),
     });
-    return res.text.trim();
+    const used = res.steps.flatMap((s) => s.toolCalls.map((c) => c.toolName));
+    if (used.length) console.log(`[coach] looked up: ${used.join(", ")}`);
+    const text = res.text.trim();
+    if (!text) throw new Error("Coach reply was empty");
+    return text;
   });
   return { reply: output, model: modelId };
 }

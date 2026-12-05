@@ -34,7 +34,7 @@ export async function saveGymProfile(input: GymInput): Promise<{ ok: true } | { 
 
 export type PlanResult = { ok: true; plan: WorkoutPlan; model: string } | { ok: false; error: string };
 
-/** The coach plans today's session from the gym profile, goal and the last two weeks of training. */
+/** The coach plans today's session from the gym profile, goal and the last 7 days of training. */
 export async function planWorkoutFor(date: string, request: string): Promise<PlanResult> {
   try {
     const { supabase, user } = await requireUser();
@@ -46,7 +46,7 @@ export async function planWorkoutFor(date: string, request: string): Promise<Pla
 
     const { data: recent } = await supabase.from("workouts")
       .select("type, name, duration_min, intensity, created_at, days!inner(date), workout_sets(exercise, set_no, reps, weight, unit)")
-      .eq("user_id", user.id).gte("days.date", addDays(date, -14)).lte("days.date", date)
+      .eq("user_id", user.id).gte("days.date", addDays(date, -7)).lte("days.date", date)
       .order("created_at", { ascending: false }).limit(20);
 
     const context = {
@@ -69,4 +69,11 @@ export async function planWorkoutFor(date: string, request: string): Promise<Pla
   } catch (e) {
     return { ok: false, error: friendlyAiError(e) };
   }
+}
+
+/** Clears the coach's saved suggestion for a day. */
+export async function clearWorkoutPlan(date: string): Promise<{ ok: boolean }> {
+  const { supabase, user } = await requireUser();
+  const { error } = await supabase.from("workout_plans").delete().eq("user_id", user.id).eq("date", date);
+  return { ok: !error };
 }

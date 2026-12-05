@@ -5,6 +5,8 @@ import { requireUser } from "@/lib/supabase/server";
 import { COACH_CHAT } from "@/lib/ai/prompts";
 import { personaFor } from "@/lib/ai/persona";
 import { compactIfNeeded } from "@/lib/ai/memory";
+import { coachTools } from "@/lib/ai/coach-tools";
+import { fromKg, toKg } from "@/lib/nutrition";
 import { coachReply, type ChatTurn } from "@/lib/ai/tasks";
 import { providerConfigured } from "@/lib/ai/models";
 import { friendlyAiError } from "@/lib/ai/errors";
@@ -44,7 +46,13 @@ export async function sendCoachMessage(text: string): Promise<Reply> {
       today: {
         totals: dayTotals(detail), locked: !!detail.day?.locked_at,
         meals: detail.meals.map((m) => ({ type: m.meal_type, what: m.description, kcal: m.total_kcal, proteinG: m.protein_g })),
-        workouts: detail.workouts.map((w) => ({ name: w.name, minutes: w.duration_min, sets: w.workout_sets.length })),
+        workouts: detail.workouts.map((w) => ({
+          name: w.name, type: w.type, minutes: w.duration_min, distanceKm: w.distance_km, notes: w.notes,
+          sets: w.workout_sets.map((s) => ({
+            exercise: s.exercise, reps: s.reps,
+            [profile.weight_unit]: s.weight == null ? null : Math.round(fromKg(toKg(Number(s.weight), s.unit as "kg" | "lb"), profile.weight_unit) * 10) / 10,
+          })),
+        })),
         coachAdvice: detail.day?.advice ?? null,
       },
       last7Days: week,
@@ -55,7 +63,7 @@ export async function sendCoachMessage(text: string): Promise<Reply> {
     const system = `${persona}\n\n${COACH_CHAT}\n\nSnapshot of the user's data (JSON):\n${JSON.stringify(snapshot)}`;
     const history: ChatTurn[] = [...((past ?? []) as ChatTurn[]).reverse(), { role: "user", content: message }];
 
-    const { reply } = await coachReply(profile.ai_provider, system, history);
+    const { reply } = await coachReply(profile.ai_provider, system, history, coachTools(supabase, user.id, profile.weight_unit, today));
     // Explicit timestamps: rows from one insert share now(), which would make their order random
     const at = Date.now();
     await supabase.from("chat_messages").insert([
